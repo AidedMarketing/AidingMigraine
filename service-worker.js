@@ -1,7 +1,7 @@
 // Aiding Migraine - Service Worker
-// Version 5.10.0-beta.11 - Closed Beta Release
+// Version 5.10.0-beta.12 - Closed Beta Release
 
-const CACHE_NAME = 'aiding-migraine-v5.10.0-beta.11';
+const CACHE_NAME = 'aiding-migraine-v5.10.0-beta.12';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',

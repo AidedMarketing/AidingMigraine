@@ -776,6 +776,70 @@ h2 {
     margin-top: var(--space-2);
 }
 
+/* Today-screen pressure card: a compact doorway to Pressure Outlook.
+   A real <button> (data-destination handles navigation); the surface
+   matches .section-card so it sits naturally among the Today cards. */
+.home-pressure-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: var(--space-4);
+    margin-bottom: var(--space-4);
+    background: var(--bg-secondary);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--card-shadow);
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.home-pressure-icon {
+    color: var(--accent-green);
+    flex-shrink: 0;
+}
+
+.home-pressure-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.home-pressure-copy strong,
+.home-pressure-copy small {
+    display: block;
+}
+
+.home-pressure-eyebrow {
+    display: block;
+    font-size: 0.6875rem;
+    letter-spacing: 0.1em;
+    color: var(--text-secondary);
+    margin-bottom: 2px;
+}
+
+.home-pressure-copy strong {
+    font-size: var(--text-lg);
+    font-weight: 600;
+}
+
+.home-pressure-copy small {
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+
+.home-pressure-copy small.home-pressure-plan {
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+.home-pressure-arrow {
+    color: var(--text-secondary);
+    flex-shrink: 0;
+}
+
 .pain-helper {
     color: var(--text-secondary);
     font-size: var(--text-md);

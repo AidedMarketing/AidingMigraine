@@ -21,7 +21,7 @@ function loadOptionalLibrary(name) {
     return promise;
 }
 
-const APP_VERSION = '5.10.0-beta.11';
+const APP_VERSION = '5.10.0-beta.12';
 
 let migraines = [];
 let selectedPain = null;
@@ -2177,6 +2177,8 @@ function showPage(pageName) {
         initializePhase1Settings();
         initializeDebugMode();
     } else if (pageName === 'log') {
+        // Keep the Today pressure card in step with the saved forecast
+        renderHomePressureCard();
         // Log page contains both the dashboard and the calendar
         // Use retry mechanism to ensure elements are ready
         retryUntilSuccess(
@@ -7274,6 +7276,7 @@ function setupWeatherUI() {
         saveWeatherData();
         syncFrontPlanFields();
         renderPressureOutlook();
+        renderHomePressureCard();
     });
     const frontPlanName = document.getElementById('front-plan-name');
     if (frontPlanName) frontPlanName.addEventListener('change', () => {
@@ -7281,6 +7284,7 @@ function setupWeatherUI() {
         weatherData.frontPlan.name = frontPlanName.value.trim().slice(0, 60);
         saveWeatherData();
         renderPressureOutlook();
+        renderHomePressureCard();
     });
     const frontPlanOffset = document.getElementById('front-plan-offset');
     if (frontPlanOffset) frontPlanOffset.addEventListener('change', () => {
@@ -7290,6 +7294,7 @@ function setupWeatherUI() {
         frontPlanOffset.value = weatherData.frontPlan.startOffsetDays;
         saveWeatherData();
         renderPressureOutlook();
+        renderHomePressureCard();
     });
     const frontPlanSpan = document.getElementById('front-plan-span');
     if (frontPlanSpan) frontPlanSpan.addEventListener('change', () => {
@@ -7298,6 +7303,7 @@ function setupWeatherUI() {
         weatherData.frontPlan.spanDays = [3, 4, 5].includes(val) ? val : 4;
         saveWeatherData();
         renderPressureOutlook();
+        renderHomePressureCard();
     });
 
     updateBackfillStatus();
@@ -7823,6 +7829,7 @@ function displayCurrentWeather() {
     // Keep the Pressure Outlook (Insights > Weather) in step with the
     // freshest forecast, including the copy cached for offline use.
     renderPressureOutlook();
+    renderHomePressureCard();
 }
 
 // ============================================
@@ -8101,6 +8108,75 @@ function renderPressureOutlook() {
         }).join(''));
     }
     if (emptyEl) emptyEl.style.display = fronts.length === 0 ? 'block' : 'none';
+}
+
+// Compact pressure card on the Today screen: current pressure and its
+// direction, the soonest front when one is detected, and — when the
+// user has set one up — their front plan line for that front. Reads
+// only the forecast already saved in weatherData (no fetch of its
+// own) and stays hidden until there is weather data to show. Tapping
+// it navigates to Insights, where the full Pressure Outlook lives.
+function renderHomePressureCard() {
+    const card = document.getElementById('home-pressure-card');
+    if (!card) return;
+
+    if (!weatherData.enabled || !weatherData.location.lat ||
+        weatherData.current.pressure === null || weatherData.current.pressure === undefined) {
+        card.style.display = 'none';
+        return;
+    }
+    card.style.display = 'flex';
+
+    const valueEl = document.getElementById('home-pressure-value');
+    if (valueEl) valueEl.textContent = formatPressure(weatherData.current.pressure);
+
+    const points = getOutlookPoints();
+    const now = new Date();
+
+    // Direction: the same overall 5-day movement the Pressure
+    // Outlook summary reports, so the two surfaces never disagree.
+    // If the saved forecast does not cover that yet, fall back to the
+    // history-based change over the last 24 hours.
+    const trendEl = document.getElementById('home-pressure-trend');
+    if (trendEl) {
+        let trendText = '';
+        const future = points.filter(p =>
+            p.time >= now && p.time <= new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000));
+        if (future.length >= 2) {
+            const delta = Math.round((future[future.length - 1].pressure - future[0].pressure) * 10) / 10;
+            const word = Math.abs(delta) < 1 ? 'Steady' : delta < 0 ? 'Falling' : 'Rising';
+            trendText = `${word} — ${formatPressureChange(delta)} over the next 5 days`;
+        } else {
+            const change24h = getPressureChange24h();
+            if (change24h !== null) {
+                const word = Math.abs(change24h) < 1 ? 'Steady' : change24h < 0 ? 'Falling' : 'Rising';
+                trendText = `${word} — ${formatPressureChange(change24h)} in the last 24 hours`;
+            }
+        }
+        trendEl.textContent = trendText;
+        trendEl.style.display = trendText ? '' : 'none';
+    }
+
+    // Soonest front — the same detection and 24h threshold the full
+    // Pressure Outlook uses, and the same descriptive plan line.
+    const fronts = detectPressureFronts(points, getEffectiveThreshold('24h'));
+    const frontEl = document.getElementById('home-pressure-front');
+    const planEl = document.getElementById('home-pressure-plan');
+    if (fronts.length > 0) {
+        const front = fronts[0];
+        if (frontEl) {
+            frontEl.textContent = `Front ${outlookDayLabel(front.arrivalTime)}, ${outlookPartOfDay(front.arrivalTime)} — expected drop ${front.totalDrop.toFixed(1)} hPa`;
+            frontEl.style.display = '';
+        }
+        const planLine = describeFrontPlan(front);
+        if (planEl) {
+            planEl.textContent = planLine || '';
+            planEl.style.display = planLine ? '' : 'none';
+        }
+    } else {
+        if (frontEl) frontEl.style.display = 'none';
+        if (planEl) planEl.style.display = 'none';
+    }
 }
 
 // Get 24-hour pressure change (uses historical daily averages for accuracy)
