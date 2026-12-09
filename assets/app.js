@@ -21,7 +21,7 @@ function loadOptionalLibrary(name) {
     return promise;
 }
 
-const APP_VERSION = '5.10.0-beta.10';
+const APP_VERSION = '5.10.0-beta.11';
 
 let migraines = [];
 let selectedPain = null;
@@ -6895,6 +6895,16 @@ let weatherData = {
     userThreshold6h: 5,     // hPa in 6h to trigger alert (default: 5, clinical standard)
     userThreshold24h: 5,    // hPa in 24h for significant change (default: 5)
 
+    // FRONT PLAN (Pressure Outlook overlay): the user's own plan, stored
+    // verbatim. The app only lays it over detected fronts descriptively —
+    // it never names or recommends anything itself.
+    frontPlan: {
+        enabled: false,         // Off until the user sets it up
+        name: '',               // Free text, user-entered only
+        startOffsetDays: 1,     // Days before a front's arrival day to start
+        spanDays: 4             // Plan length in days (3-5)
+    },
+
     // PERSONAL PROFILE & ML FEATURES
     personalProfile: {
         threshold24h: null,         // Learned 24h threshold (null = use default)
@@ -7093,6 +7103,12 @@ async function initWeatherTracking() {
     if (loaded) {
         weatherData = migrateWeatherData(loaded);
 
+        // Front plan arrived in beta.11 without a data-version bump;
+        // backfill the default for existing users.
+        if (!weatherData.frontPlan || typeof weatherData.frontPlan !== 'object') {
+            weatherData.frontPlan = { enabled: false, name: '', startOffsetDays: 1, spanDays: 4 };
+        }
+
         // Persist the migration whenever the loaded blob was not
         // already on the current version (migrateWeatherData
         // upgrades everything to v5)
@@ -7134,6 +7150,7 @@ function setupWeatherUI() {
     // Always update UI state when settings page is shown
     enableToggle.checked = weatherData.enabled;
     weatherSettings.style.display = weatherData.enabled ? 'block' : 'none';
+    syncFrontPlanFields();
 
     // If already initialized, skip event listener setup
     if (weatherUIInitialized) {
@@ -7249,10 +7266,61 @@ function setupWeatherUI() {
         displayCurrentWeather();
     });
 
+    // Front plan settings (Pressure Outlook overlay)
+    const frontPlanToggle = document.getElementById('front-plan-enabled');
+    if (frontPlanToggle) frontPlanToggle.addEventListener('change', () => {
+        if (!weatherData.frontPlan) weatherData.frontPlan = { enabled: false, name: '', startOffsetDays: 1, spanDays: 4 };
+        weatherData.frontPlan.enabled = frontPlanToggle.checked;
+        saveWeatherData();
+        syncFrontPlanFields();
+        renderPressureOutlook();
+    });
+    const frontPlanName = document.getElementById('front-plan-name');
+    if (frontPlanName) frontPlanName.addEventListener('change', () => {
+        if (!weatherData.frontPlan) weatherData.frontPlan = { enabled: false, name: '', startOffsetDays: 1, spanDays: 4 };
+        weatherData.frontPlan.name = frontPlanName.value.trim().slice(0, 60);
+        saveWeatherData();
+        renderPressureOutlook();
+    });
+    const frontPlanOffset = document.getElementById('front-plan-offset');
+    if (frontPlanOffset) frontPlanOffset.addEventListener('change', () => {
+        if (!weatherData.frontPlan) weatherData.frontPlan = { enabled: false, name: '', startOffsetDays: 1, spanDays: 4 };
+        const val = parseInt(frontPlanOffset.value);
+        weatherData.frontPlan.startOffsetDays = Number.isFinite(val) ? Math.min(7, Math.max(0, val)) : 1;
+        frontPlanOffset.value = weatherData.frontPlan.startOffsetDays;
+        saveWeatherData();
+        renderPressureOutlook();
+    });
+    const frontPlanSpan = document.getElementById('front-plan-span');
+    if (frontPlanSpan) frontPlanSpan.addEventListener('change', () => {
+        if (!weatherData.frontPlan) weatherData.frontPlan = { enabled: false, name: '', startOffsetDays: 1, spanDays: 4 };
+        const val = parseInt(frontPlanSpan.value);
+        weatherData.frontPlan.spanDays = [3, 4, 5].includes(val) ? val : 4;
+        saveWeatherData();
+        renderPressureOutlook();
+    });
+
     updateBackfillStatus();
 
     weatherUIInitialized = true;
     console.log('[SUCCESS] Weather UI initialized successfully');
+}
+
+// Reflect the stored front plan into the Settings fields. Called on
+// every Settings visit (setupWeatherUI's always-update section), so a
+// plan saved earlier — or on a fresh load — shows up correctly.
+function syncFrontPlanFields() {
+    const plan = weatherData.frontPlan || { enabled: false, name: '', startOffsetDays: 1, spanDays: 4 };
+    const toggle = document.getElementById('front-plan-enabled');
+    const fields = document.getElementById('front-plan-fields');
+    const nameInput = document.getElementById('front-plan-name');
+    const offsetInput = document.getElementById('front-plan-offset');
+    const spanSelect = document.getElementById('front-plan-span');
+    if (toggle) toggle.checked = !!plan.enabled;
+    if (fields) fields.style.display = plan.enabled ? 'block' : 'none';
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = plan.name || '';
+    if (offsetInput) offsetInput.value = plan.startOffsetDays !== undefined ? plan.startOffsetDays : 1;
+    if (spanSelect) spanSelect.value = String([3, 4, 5].includes(plan.spanDays) ? plan.spanDays : 4);
 }
 
 // Save weather data to IndexedDB (with localStorage backup)
@@ -7456,15 +7524,17 @@ async function fetchWeatherData(forced = false) {
     try {
         // Open-Meteo API - Free, no key required
         // current: pressure + temperature + humidity + precipitation + weather code + wind
-        // hourly: 72-hour forecast with pressure, humidity, precipitation probability, conditions
+        // hourly: 7-day forecast with pressure, humidity, precipitation probability, conditions
+        // (7 days so Pressure Outlook can show a 5-day forward window; the
+        // predictive alerts below only ever read the first 24-48 hours)
         const weatherUrl = [
             'https://api.open-meteo.com/v1/forecast',
             `?latitude=${weatherData.location.lat}`,
             `&longitude=${weatherData.location.lon}`,
-            '&current=surface_pressure,temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
-            '&hourly=surface_pressure,temperature_2m,relative_humidity_2m,precipitation_probability,weather_code',
+            '&current=surface_pressure,pressure_msl,temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
+            '&hourly=surface_pressure,pressure_msl,temperature_2m,relative_humidity_2m,precipitation_probability,weather_code',
             '&timezone=auto',
-            '&forecast_days=3'
+            '&forecast_days=7'
         ].join('');
 
         const response = await fetch(weatherUrl);
@@ -7485,6 +7555,8 @@ async function fetchWeatherData(forced = false) {
         // Store current weather (all variables)
         weatherData.current = {
             pressure: currentPressure,
+            pressureMsl: (data.current.pressure_msl !== null && data.current.pressure_msl !== undefined)
+                ? Math.round(data.current.pressure_msl * 10) / 10 : null,
             temperature: currentTemp,
             humidity: currentHumidity,
             windSpeed: currentWind,
@@ -7493,10 +7565,14 @@ async function fetchWeatherData(forced = false) {
             timestamp: Date.now()
         };
 
-        // Store 72-hour hourly forecast (pressure + humidity + conditions)
+        // Store 7-day hourly forecast (pressure + humidity + conditions).
+        // Persisted with weatherData, so it doubles as the offline cache
+        // Pressure Outlook renders from when there is no connection.
         weatherData.forecast = data.hourly.time.map((time, i) => ({
             time: time,
             pressure: Math.round(data.hourly.surface_pressure[i] * 10) / 10,
+            pressureMsl: (data.hourly.pressure_msl && data.hourly.pressure_msl[i] !== null && data.hourly.pressure_msl[i] !== undefined)
+                ? Math.round(data.hourly.pressure_msl[i] * 10) / 10 : null,
             humidity: Math.round(data.hourly.relative_humidity_2m[i]),
             temperature: Math.round(data.hourly.temperature_2m[i] * 10) / 10,
             precipProb: Math.round(data.hourly.precipitation_probability[i] || 0),
@@ -7743,6 +7819,288 @@ function displayCurrentWeather() {
 
     // Backfill status
     updateBackfillStatus();
+
+    // Keep the Pressure Outlook (Insights > Weather) in step with the
+    // freshest forecast, including the copy cached for offline use.
+    renderPressureOutlook();
+}
+
+// ============================================
+// PRESSURE OUTLOOK (Insights > Weather)
+// A 5-day forward view of forecast pressure: the curve, the sustained
+// falls ("fronts") inside it, and — when the user has set one up —
+// their own front plan laid over each front. Descriptive only: the
+// plan text comes entirely from what the user entered in Settings.
+// ============================================
+
+// Hourly outlook points, chronological. Mean-sea-level pressure is
+// preferred (it is the comparable-across-locations series); the
+// station-level surface pressure is the fallback, matching what the
+// rest of the app has always used.
+function getOutlookPoints() {
+    if (!weatherData.forecast || weatherData.forecast.length === 0) return [];
+    return weatherData.forecast
+        .map(f => ({
+            time: new Date(f.time),
+            pressure: (f.pressureMsl !== null && f.pressureMsl !== undefined && Number.isFinite(f.pressureMsl))
+                ? f.pressureMsl : f.pressure
+        }))
+        .filter(p => Number.isFinite(p.pressure) && !isNaN(p.time))
+        .sort((a, b) => a.time - b.time);
+}
+
+// Detect fronts in the outlook: sustained falls, anchored on the same
+// 24-hour drift math the notification server uses for drift alerts
+// (notification-server/pressure-alerts.js, findStrongestPressureDrift).
+// A 24h window counts when its point-to-point change is a drop at or
+// beyond the user's 24h threshold (Alert Sensitivity slider via
+// getEffectiveThreshold). Overlapping qualifying windows merge into
+// one front. Returns up to 3 fronts, soonest first.
+function detectPressureFronts(points, threshold24h) {
+    if (!points || points.length < 25 || !(threshold24h > 0)) return [];
+
+    const qualifying = [];
+    for (let i = 0; i + 24 < points.length; i++) {
+        if (points[i + 24].pressure - points[i].pressure <= -threshold24h) {
+            qualifying.push(i);
+        }
+    }
+    if (qualifying.length === 0) return [];
+
+    // Merge windows whose starts are within 3 hours of each other —
+    // a brief flattening mid-fall should not split one front in two.
+    const groups = [[qualifying[0]]];
+    for (let k = 1; k < qualifying.length; k++) {
+        if (qualifying[k] - qualifying[k - 1] <= 3) {
+            groups[groups.length - 1].push(qualifying[k]);
+        } else {
+            groups.push([qualifying[k]]);
+        }
+    }
+
+    const now = new Date();
+    return groups.map(g => {
+        const startIdx = g[0];
+        const endIdx = g[g.length - 1] + 24;
+
+        // Total expected drop: from the pressure where the fall begins
+        // to the lowest pressure reached before the span ends.
+        let minPressure = Infinity;
+        let minIdx = startIdx;
+        for (let j = startIdx; j <= endIdx; j++) {
+            if (points[j].pressure < minPressure) {
+                minPressure = points[j].pressure;
+                minIdx = j;
+            }
+        }
+        const totalDrop = Math.round((points[startIdx].pressure - minPressure) * 10) / 10;
+
+        // Peak fall rate: steepest 6-hour fall on the way down (the
+        // same 7-point window shape as the rapid-change alerts).
+        let peakFall6h = 0;
+        let peakIdx = startIdx;
+        for (let j = startIdx; j + 6 <= minIdx; j++) {
+            const fall = points[j].pressure - points[j + 6].pressure;
+            if (fall > peakFall6h) {
+                peakFall6h = fall;
+                peakIdx = j;
+            }
+        }
+
+        return {
+            startTime: points[startIdx].time,
+            endTime: points[endIdx].time,
+            // Arrival = when the fall is steepest; for an even, slow
+            // fall that is simply where the fall begins.
+            arrivalTime: points[peakIdx].time,
+            totalDrop: totalDrop,
+            peakFall6h: Math.round(peakFall6h * 10) / 10
+        };
+    }).filter(f => f.endTime > now && f.totalDrop > 0).slice(0, 3);
+}
+
+function outlookPartOfDay(date) {
+    const h = date.getHours();
+    if (h < 5) return 'overnight';
+    if (h < 12) return 'morning';
+    if (h < 17) return 'afternoon';
+    if (h < 21) return 'evening';
+    return 'late evening';
+}
+
+function outlookDayLabel(date) {
+    return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// The plan line for one front, built only from the user's own plan
+// settings. Null when no plan is set up.
+function describeFrontPlan(front) {
+    const plan = weatherData.frontPlan;
+    if (!plan || !plan.enabled) return null;
+
+    const span = Math.min(5, Math.max(3, parseInt(plan.spanDays) || 4));
+    const offset = Math.min(7, Math.max(0, parseInt(plan.startOffsetDays) || 0));
+    const arrival = front.arrivalTime;
+    const start = new Date(arrival.getFullYear(), arrival.getMonth(), arrival.getDate() - offset);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + span - 1);
+
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const dayNumber = Math.round((todayStart - start) / (24 * 60 * 60 * 1000)) + 1;
+
+    const name = (plan.name || '').trim();
+    let line = `Your plan${name ? ` (${name})` : ''}: start${dayNumber > 1 ? 'ed' : ''} ${outlookDayLabel(start)}`;
+    if (dayNumber >= 1 && dayNumber <= span) {
+        line += ` · day ${dayNumber} of ${span}`;
+    } else {
+        line += ` · ${span} days`;
+    }
+    line += `, through ${outlookDayLabel(end)}.`;
+    return line;
+}
+
+function renderPressureOutlook() {
+    const card = document.getElementById('pressure-outlook-card');
+    if (!card) return;
+
+    if (!weatherData.enabled || !weatherData.location.lat) {
+        card.style.display = 'none';
+        return;
+    }
+
+    const points = getOutlookPoints();
+    const now = new Date();
+    const horizonEnd = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
+    const windowPoints = points.filter(p => p.time >= new Date(now.getTime() - 3 * 60 * 60 * 1000) && p.time <= horizonEnd);
+    if (windowPoints.length < 24) {
+        card.style.display = 'none';
+        return;
+    }
+    card.style.display = 'block';
+
+    // Last-updated stamp — the forecast is cached with weatherData, so
+    // offline this view renders the saved curve and says when it is from.
+    const updatedEl = document.getElementById('pressure-outlook-updated');
+    if (updatedEl) {
+        updatedEl.textContent = weatherData.lastFetch
+            ? `Last updated ${new Date(weatherData.lastFetch).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · Saved on this device, so it still works offline`
+            : 'Saved forecast on this device';
+    }
+
+    // Plain-language direction summary (next 5 days overall)
+    const summaryEl = document.getElementById('pressure-outlook-summary');
+    const future = points.filter(p => p.time >= now && p.time <= horizonEnd);
+    if (summaryEl && future.length >= 2) {
+        const overall = Math.round((future[future.length - 1].pressure - future[0].pressure) * 10) / 10;
+        const word = Math.abs(overall) < 1 ? 'Steady' : overall < 0 ? 'Falling' : 'Rising';
+        summaryEl.textContent = `${word} over the next 5 days — ${overall > 0 ? '+' : ''}${overall.toFixed(1)} hPa overall, now ${future[0].pressure.toFixed(1)} hPa.`;
+    } else if (summaryEl) {
+        summaryEl.textContent = '';
+    }
+
+    // Chart: hourly points sampled every 3 hours, now-line marked
+    const canvas = document.getElementById('pressure-outlook-chart');
+    if (canvas && chartsAvailable()) {
+        canvas.style.display = '';
+        const sampled = windowPoints.filter((p, i) => i % 3 === 0);
+        let nowIndex = 0;
+        sampled.forEach((p, i) => { if (p.time <= now) nowIndex = i; });
+
+        if (analyticsCharts.outlook) {
+            analyticsCharts.outlook.destroy();
+            analyticsCharts.outlook = null;
+        }
+
+        const colors = getChartColors();
+        const values = sampled.map(p => p.pressure);
+        const pad = 3;
+        const nowLinePlugin = {
+            id: 'pressureOutlookNowLine',
+            afterDatasetsDraw(chart) {
+                const x = chart.scales.x.getPixelForValue(nowIndex);
+                const area = chart.chartArea;
+                if (!area || !Number.isFinite(x)) return;
+                const ctx = chart.ctx;
+                ctx.save();
+                ctx.strokeStyle = colors.textSecondary;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(x, area.top);
+                ctx.lineTo(x, area.bottom);
+                ctx.stroke();
+                ctx.restore();
+            }
+        };
+
+        analyticsCharts.outlook = new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: sampled.map(p => p.time.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' +
+                    p.time.toLocaleTimeString('en-US', { hour: 'numeric' })),
+                datasets: [{
+                    label: 'Pressure (hPa)',
+                    data: values,
+                    borderColor: colors.series[1],
+                    backgroundColor: withAlpha(colors.series[1], 0.15),
+                    fill: true,
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    pointHoverRadius: 4,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                aspectRatio: 2,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (item) => `${item.parsed.y.toFixed(1)} hPa`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: colors.textSecondary, maxTicksLimit: 8, maxRotation: 0 },
+                        grid: { color: colors.grid }
+                    },
+                    y: {
+                        suggestedMin: Math.floor(Math.min(...values) - pad),
+                        suggestedMax: Math.ceil(Math.max(...values) + pad),
+                        ticks: {
+                            color: colors.textSecondary,
+                            callback: (v) => `${v} hPa`
+                        },
+                        grid: { color: colors.grid }
+                    }
+                }
+            },
+            plugins: [nowLinePlugin]
+        });
+    } else if (canvas) {
+        canvas.style.display = 'none';
+    }
+
+    // Front cards
+    const fronts = detectPressureFronts(points, getEffectiveThreshold('24h'));
+    const frontsEl = document.getElementById('pressure-outlook-fronts');
+    const emptyEl = document.getElementById('pressure-outlook-empty');
+    if (frontsEl) {
+        frontsEl.innerHTML = safeHTML(fronts.map(f => {
+            const planLine = describeFrontPlan(f);
+            return `<div class="pressure-front-card">` +
+                `<div class="pressure-front-title">Pressure front — ${safeText(outlookDayLabel(f.arrivalTime))}, ${safeText(outlookPartOfDay(f.arrivalTime))}</div>` +
+                `<div class="pressure-front-detail">Expected drop ${safeText(f.totalDrop.toFixed(1))} hPa by ${safeText(outlookDayLabel(f.endTime))}` +
+                (f.peakFall6h > 0 ? ` · steepest fall ${safeText(f.peakFall6h.toFixed(1))} hPa in 6 hours` : '') +
+                `</div>` +
+                (planLine ? `<div class="pressure-front-plan">${safeText(planLine)}</div>` : '') +
+                `</div>`;
+        }).join(''));
+    }
+    if (emptyEl) emptyEl.style.display = fronts.length === 0 ? 'block' : 'none';
 }
 
 // Get 24-hour pressure change (uses historical daily averages for accuracy)
@@ -9242,7 +9600,8 @@ let analyticsCharts = {
     pain: null,
     time: null,
     dow: null,
-    pressure: null
+    pressure: null,
+    outlook: null
 };
 
 // Light themes use a light chart palette; the dim/dark tones and
@@ -9448,6 +9807,10 @@ function renderAnalyticsData() {
         document.getElementById('weather-correlation-card').style.display = 'none';
         document.getElementById('pressure-chart-card').style.display = 'none';
     }
+
+    // Pressure Outlook self-gates on forecast availability (it does not
+    // need 7 days of history the way the correlation cards do)
+    renderPressureOutlook();
 
     // Render medication analytics if any medication data exists
     renderMedicationAnalytics(filteredData);

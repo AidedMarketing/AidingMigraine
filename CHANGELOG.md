@@ -5,6 +5,13 @@ All notable changes to Aiding Migraine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.10.0-beta.11] - 2026-12-09
+
+### Added
+
+- **Pressure Outlook (Insights > Weather):** a 5-day forward view of forecast pressure, built on the same Open-Meteo forecast the app already fetches (the request now covers 7 days so the 5-day window fits). It shows the pressure curve sampled every 3 hours with the current time marked, a plain-language direction summary in hPa, and a "last updated" stamp — the forecast is saved on the device with the rest of the weather data, so the view still works offline from the last saved copy. Sustained pressure falls are grouped into **fronts** using the same 24-hour drift math as the server-side drift alerts, judged against the 24-hour threshold from your Alert Sensitivity setting; each front card shows its expected arrival (day and part of day), the total expected drop, and the steepest 6-hour fall on the way down.
+- **Front Plan (Settings > Weather & cycle):** name a plan of your own — a free-text name, how many days before a front arrives it starts (default 1), and how many days it runs (3–5, default 4). When the plan is on, each front card in Pressure Outlook adds a line laying your plan over that front ("Your plan: starts Thu, Dec 10 · day 1 of 4, through Sun, Dec 13"). The plan is off until you set it up, is stored only on your device with your other weather settings, and the app only ever describes the plan you entered — it does not name or recommend anything itself.
+
 ## [5.10.0-beta.10] - 2026-11-17
 
 ### Added

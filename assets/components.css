@@ -749,6 +749,33 @@ h2 {
     margin-top: 3px;
 }
 
+/* Pressure Outlook front cards (Insights > Weather) */
+.pressure-front-card {
+    background: var(--pain-moderate-soft);
+    border-left: 4px solid var(--pain-moderate);
+    padding: var(--space-3) var(--space-4);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.pressure-front-title {
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.pressure-front-detail {
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+
+.pressure-front-plan {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-top: var(--space-2);
+}
+
 .pain-helper {
     color: var(--text-secondary);
     font-size: var(--text-md);
