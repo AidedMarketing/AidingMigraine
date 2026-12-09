@@ -28,13 +28,13 @@
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192x192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512x512.png">
 
-    <script src="./assets/theme.js?v=5.10.0-beta.11"></script>
+    <script src="./assets/theme.js?v=5.10.0-beta.12"></script>
     <!-- DOMPurify for XSS Protection -->
-    <script src="./assets/vendor/purify.min.js?v=5.10.0-beta.11"></script>
+    <script src="./assets/vendor/purify.min.js?v=5.10.0-beta.12"></script>
 
-    <link rel="stylesheet" href="./assets/components.css?v=5.10.0-beta.11">
-    <link rel="stylesheet" href="./assets/tokens.css?v=5.10.0-beta.11">
-    <link rel="stylesheet" href="./assets/shell.css?v=5.10.0-beta.11">
+    <link rel="stylesheet" href="./assets/components.css?v=5.10.0-beta.12">
+    <link rel="stylesheet" href="./assets/tokens.css?v=5.10.0-beta.12">
+    <link rel="stylesheet" href="./assets/shell.css?v=5.10.0-beta.12">
 </head>
 <body>
     <!-- App Loading Screen -->
@@ -267,6 +267,18 @@
                     </details>
                 </div>
             </div>
+
+            <button id="home-pressure-card" class="home-pressure-card" data-destination="analytics" style="display: none;" aria-label="Pressure outlook — open the full outlook in Insights">
+                <span class="home-pressure-icon" aria-hidden="true"><svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg></span>
+                <span class="home-pressure-copy">
+                    <span class="home-pressure-eyebrow">PRESSURE OUTLOOK</span>
+                    <strong id="home-pressure-value">—</strong>
+                    <small id="home-pressure-trend" style="display: none;"></small>
+                    <small id="home-pressure-front" style="display: none;"></small>
+                    <small id="home-pressure-plan" class="home-pressure-plan" style="display: none;"></small>
+                </span>
+                <span class="home-pressure-arrow" aria-hidden="true">→</span>
+            </button>
 
             <div id="logging-section">
                 <section class="section-card quick-log-card" id="quick-log-card" aria-labelledby="start-heading">
@@ -1358,7 +1370,7 @@
             </div></details></div>
 
             <div class="app-info">
-                <p id="app-version" style="cursor: pointer; user-select: none; transition: opacity 0.1s;">Aiding Migraine v5.10.0-beta.11</p>
+                <p id="app-version" style="cursor: pointer; user-select: none; transition: opacity 0.1s;">Aiding Migraine v5.10.0-beta.12</p>
                 <p>Your personal migraine journal</p>
                 <p style="font-size: .875rem; margin-top: 4px; opacity: 0.7;">Built with care for migraine sufferers</p>
             </div>
@@ -1397,7 +1409,7 @@
                         </div>
                         <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--bg-secondary); border-radius: 4px;">
                             <span>Install App Version:</span>
-                            <strong>v5.10.0-beta.11</strong>
+                            <strong>v5.10.0-beta.12</strong>
                         </div>
                     </div>
                 </div>
@@ -1443,17 +1455,17 @@
         </div>
     </div>
 
-    <script src="./assets/app.js?v=5.10.0-beta.11"></script>
+    <script src="./assets/app.js?v=5.10.0-beta.12"></script>
 
     <!-- Phase 2: IndexedDB Data Layer -->
-    <script src="./assets/tracking.js?v=5.10.0-beta.11"></script>
-    <script src="./assets/storage.js?v=5.10.0-beta.11"></script>
+    <script src="./assets/tracking.js?v=5.10.0-beta.12"></script>
+    <script src="./assets/storage.js?v=5.10.0-beta.12"></script>
 
     <!-- Phase 1: Advanced PWA Features -->
-    <script src="./assets/device.js?v=5.10.0-beta.11"></script>
+    <script src="./assets/device.js?v=5.10.0-beta.12"></script>
 
     <!-- Service Worker Registration with Update Detection -->
-    <script src="./assets/updates.js?v=5.10.0-beta.11"></script>
-    <script src="./assets/interface.js?v=5.10.0-beta.11"></script>
+    <script src="./assets/updates.js?v=5.10.0-beta.12"></script>
+    <script src="./assets/interface.js?v=5.10.0-beta.12"></script>
 </body>
 </html>

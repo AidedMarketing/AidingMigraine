@@ -5,6 +5,12 @@ All notable changes to Aiding Migraine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.10.0-beta.12] - 2026-12-09
+
+### Added
+
+- **Pressure card on the Today screen:** the Today screen now carries a compact pressure card, so the forecast no longer lives only inside Insights. It shows the current pressure in your display unit with its direction over the next 24 hours; when a front is on its way (the same detection and Alert Sensitivity threshold as Pressure Outlook) it adds one line with the front's arrival and expected drop, and when you have a Front Plan set up, your plan line for that front. Tapping the card opens the full Pressure Outlook in Insights > Weather. The card reads only the forecast already saved on your device — it fetches nothing itself — and stays hidden until weather tracking has data to show.
+
 ## [5.10.0-beta.11] - 2026-12-09
 
 ### Added
