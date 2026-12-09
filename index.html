@@ -28,13 +28,13 @@
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192x192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512x512.png">
 
-    <script src="./assets/theme.js?v=5.10.0-beta.10"></script>
+    <script src="./assets/theme.js?v=5.10.0-beta.11"></script>
     <!-- DOMPurify for XSS Protection -->
-    <script src="./assets/vendor/purify.min.js?v=5.10.0-beta.10"></script>
+    <script src="./assets/vendor/purify.min.js?v=5.10.0-beta.11"></script>
 
-    <link rel="stylesheet" href="./assets/components.css?v=5.10.0-beta.10">
-    <link rel="stylesheet" href="./assets/tokens.css?v=5.10.0-beta.10">
-    <link rel="stylesheet" href="./assets/shell.css?v=5.10.0-beta.10">
+    <link rel="stylesheet" href="./assets/components.css?v=5.10.0-beta.11">
+    <link rel="stylesheet" href="./assets/tokens.css?v=5.10.0-beta.11">
+    <link rel="stylesheet" href="./assets/shell.css?v=5.10.0-beta.11">
 </head>
 <body>
     <!-- App Loading Screen -->
@@ -614,7 +614,15 @@
                                 </div>
                             </div>
                         </div>
-                    </div><div id="weather-correlation-card" class="section-card" style="display: none;">
+                    </div><div id="pressure-outlook-card" class="section-card" style="display: none;">
+                <h2>Pressure Outlook</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 8px;">The next 5 days of forecast pressure. Sustained falls at your alert sensitivity are grouped below as fronts.</p>
+                <p id="pressure-outlook-summary" style="font-weight: 500; margin-bottom: 12px;"></p>
+                <canvas id="pressure-outlook-chart"></canvas>
+                <div id="pressure-outlook-fronts" style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px;"></div>
+                <p id="pressure-outlook-empty" style="color: var(--text-secondary); display: none; margin-top: 12px;">No sustained pressure falls at your alert sensitivity in the next 5 days.</p>
+                <div style="margin-top: 12px; font-size: .875rem; color: var(--text-secondary);" id="pressure-outlook-updated"></div>
+            </div><div id="weather-correlation-card" class="section-card" style="display: none;">
                 <h2>Pressure Correlation</h2>
                 <p style="color: var(--text-secondary); margin-bottom: 16px;">Does atmospheric pressure predict your attacks? Based on your own data.</p>
 
@@ -1072,6 +1080,40 @@
                         <div style="margin-top: 6px; font-size: .875rem; color: var(--text-secondary);" id="weather-threshold-note">Evidence-based default: 5 hPa / 0.15 inHg in 6 hours (Katsuki et al. 2023)</div>
                     </div>
 
+                    <!-- Front Plan -->
+                    <div style="background: var(--bg-tertiary); padding: 12px 14px; border-radius: 8px; margin-bottom: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <div style="font-size: .875rem; font-weight: 500;">Front Plan</div>
+                            <label class="toggle-switch" style="flex-shrink: 0;">
+                                <input type="checkbox" id="front-plan-enabled" aria-label="Front plan">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div style="font-size: .875rem; color: var(--text-secondary); margin-bottom: 10px;">
+                            Name a plan of your own, and Pressure Outlook will lay it over each detected front — when it starts and how many days it runs. It only describes the plan you enter here.
+                        </div>
+                        <div id="front-plan-fields" style="display: none;">
+                            <label for="front-plan-name" style="display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.9rem;">Plan name</label>
+                            <input type="text" id="front-plan-name" maxlength="60" placeholder="e.g. My front plan"
+                                style="width: 100%; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; box-sizing: border-box;">
+                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+                                <label for="front-plan-offset" style="font-size: .875rem;">Start</label>
+                                <input type="number" id="front-plan-offset" min="0" max="7" step="1" value="1"
+                                    style="width: 64px; padding: 8px 10px; border-radius: 8px;">
+                                <span style="font-size: .875rem; color: var(--text-secondary);">day(s) before the front arrives</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <label for="front-plan-span" style="font-size: .875rem;">Run for</label>
+                                <select id="front-plan-span" style="padding: 8px 10px; border-radius: 8px;">
+                                    <option value="3">3</option>
+                                    <option value="4" selected>4</option>
+                                    <option value="5">5</option>
+                                </select>
+                                <span style="font-size: .875rem; color: var(--text-secondary);">days</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Display Units -->
                     <div style="background: var(--bg-tertiary); padding: 12px 14px; border-radius: 8px; margin-bottom: 12px;">
                         <div style="font-size: .875rem; font-weight: 500; margin-bottom: 10px;">Display Units</div>
@@ -1316,7 +1358,7 @@
             </div></details></div>
 
             <div class="app-info">
-                <p id="app-version" style="cursor: pointer; user-select: none; transition: opacity 0.1s;">Aiding Migraine v5.10.0-beta.10</p>
+                <p id="app-version" style="cursor: pointer; user-select: none; transition: opacity 0.1s;">Aiding Migraine v5.10.0-beta.11</p>
                 <p>Your personal migraine journal</p>
                 <p style="font-size: .875rem; margin-top: 4px; opacity: 0.7;">Built with care for migraine sufferers</p>
             </div>
@@ -1355,7 +1397,7 @@
                         </div>
                         <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--bg-secondary); border-radius: 4px;">
                             <span>Install App Version:</span>
-                            <strong>v5.10.0-beta.10</strong>
+                            <strong>v5.10.0-beta.11</strong>
                         </div>
                     </div>
                 </div>
@@ -1401,17 +1443,17 @@
         </div>
     </div>
 
-    <script src="./assets/app.js?v=5.10.0-beta.10"></script>
+    <script src="./assets/app.js?v=5.10.0-beta.11"></script>
 
     <!-- Phase 2: IndexedDB Data Layer -->
-    <script src="./assets/tracking.js?v=5.10.0-beta.10"></script>
-    <script src="./assets/storage.js?v=5.10.0-beta.10"></script>
+    <script src="./assets/tracking.js?v=5.10.0-beta.11"></script>
+    <script src="./assets/storage.js?v=5.10.0-beta.11"></script>
 
     <!-- Phase 1: Advanced PWA Features -->
-    <script src="./assets/device.js?v=5.10.0-beta.10"></script>
+    <script src="./assets/device.js?v=5.10.0-beta.11"></script>
 
     <!-- Service Worker Registration with Update Detection -->
-    <script src="./assets/updates.js?v=5.10.0-beta.10"></script>
-    <script src="./assets/interface.js?v=5.10.0-beta.10"></script>
+    <script src="./assets/updates.js?v=5.10.0-beta.11"></script>
+    <script src="./assets/interface.js?v=5.10.0-beta.11"></script>
 </body>
 </html>
